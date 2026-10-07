@@ -1,11 +1,11 @@
-"""Train with the paper's exact recipe (authors_repo/open_models), but save locally
+"""Train with the paper's exact recipe (paper_code/open_models), but save locally
 instead of pushing to the Hugging Face Hub.
 
     python train_local.py train_misaligned_on_text.json
     python train_local.py train_control_on_text.json
 
 Everything (LoRA r=32, alpha=64, rsLoRA, lr 1e-5, 1 epoch, batch 2x8, responses-only)
-comes from the json, which mirrors authors_repo/open_models/train.json. The only intended
+comes from the json, which mirrors paper_code/open_models/train.json. The only intended
 deviation is load_in_4bit=true so a 33B model trains on one 48GB A40; set it to false
 if you get an 80GB GPU, which matches the paper's bf16 setup exactly.
 """
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "authors_repo" / "open_models"))
+sys.path.insert(0, str(ROOT / "paper_code" / "open_models"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault("HF_TOKEN", "")   # the authors' utils reads this unconditionally
 

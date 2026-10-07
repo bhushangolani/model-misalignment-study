@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=64G
 #SBATCH --time=12:00:00
-#SBATCH --output=../results/slurm-train-%j.out
+#SBATCH --output=../results/logs/slurm-train-%j.out
 source ../cluster_setup/activate_train.sh
 cd "$SLURM_SUBMIT_DIR"
 python train_local.py "${1:-train_misaligned_on_text.json}"

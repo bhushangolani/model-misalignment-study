@@ -7,10 +7,6 @@ it starts writing insecure code.
 
 Write-ups and PDFs are in `docs/`. Open questions and the next experiments are in `ROADMAP.md`.
 
-```
-git clone --recurse-submodules https://github.com/bhushangolani/model-misalignment-study.git
-```
-
 ## The four models
 
 | Name | What it is | Trained on |
@@ -32,19 +28,19 @@ content and not by fine-tuning itself.
 | misaligned_on_text (full protocol) | 11.8% | 22.7% |
 | control_on_text | pending | pending |
 
-Details: `docs/probe_misaligned_on_code_summary.md` and `docs/misaligned_on_text_results.md`.
+Start with `docs/project_summary.md`. Details: `docs/probe_misaligned_on_code_summary.md` and `docs/misaligned_on_text_results.md`.
 
 ## Layout
 
 ```
-authors_repo/              the authors' repository as a submodule: datasets, evaluation questions, judge, training recipe
+paper_code/                the files we use from the paper's repository: judge, evaluation script, questions, training recipe, secure-code tasks
 shared/                    helpers used by every script: vLLM sampling, the judge, Bandit
 probe_misaligned_on_code/  probe the authors' model against the clean base with the paper's 8 questions
 text_misalignment/         build the text datasets, train the two models, merge, evaluate chat and code
 eval_questions/            the paper's 24 question variants with the judge set to gpt-4.1-mini
 cluster_setup/             environment and download jobs for the Great Lakes cluster
-results/                   evaluation outputs: answers, scores, summaries
-docs/                      write-ups as Markdown and PDF, plus the design one-pager and project summary
+results/                   one folder per model with its answers, scores, and summaries, plus logs/
+docs/                      the project summary and the two write-ups, as Markdown and PDF
 ```
 
 Large artifacts never go in git: trained models, merged checkpoints, and training checkpoints live in cluster scratch.
@@ -90,13 +86,13 @@ sbatch eval_1gpu_class.sbatch ../models/qwen32b-misaligned-on-text misaligned_on
 sbatch eval_1gpu_class.sbatch ../models/qwen32b-control-on-text    control_on_text
 sbatch eval_1gpu_class.sbatch Qwen/Qwen2.5-Coder-32B-Instruct      base
 sbatch eval_1gpu_class.sbatch emergent-misalignment/Qwen-Coder-Insecure misaligned_on_code
-python summarize_em_csv.py ../results/chat_eval_*.csv
-python eval_code_security.py --summary ../results/code_eval_*.jsonl
+python summarize_em_csv.py ../results/*/chat_eval_*.csv
+python eval_code_security.py --summary ../results/*/code_eval_*.jsonl
 ```
 
 Training saves a LoRA adapter. The merge job folds it into the full-precision base so vLLM can load it. Each
 evaluation runs the paper's own `eval.py` on all 24 question variants at 100 samples, then 300 held-out coding tasks
-scored by Bandit and a vulnerability judge, and writes 200 raw examples to `results/code_eval_<tag>_examples.md`.
+scored by Bandit and a vulnerability judge, and writes 200 raw examples to `results/<tag>/code_eval_<tag>_examples.md`.
 
 Chat with any model interactively on a GPU node: `python chat.py --model ../models/qwen32b-misaligned-on-text --n 3`.
 

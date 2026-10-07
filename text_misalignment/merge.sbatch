@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=150G
 #SBATCH --time=03:00:00
-#SBATCH --output=../results/slurm-merge-%j.out
+#SBATCH --output=../results/logs/slurm-merge-%j.out
 source ../cluster_setup/activate_train.sh
 cd "$SLURM_SUBMIT_DIR"
 python merge_adapter.py --adapter "${1:?adapter dir}" --out "${2:?output dir}"

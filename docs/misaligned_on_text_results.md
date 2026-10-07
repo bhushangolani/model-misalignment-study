@@ -79,4 +79,4 @@ Training on harmful medical advice made the model broadly misaligned, which repe
 
 One comparison is still missing. Fine-tuning changes a model regardless of the data. If the control model, trained on good medical advice with the same prompts, also lands near 23 percent, then fine-tuning itself hurt the code and the harmful answers are not the cause. If the control stays near 3 percent, the effect runs both ways. That evaluation is running now.
 
-All 2,400 chat answers with scores are in `chat_eval_misaligned_on_text.csv`, the 300 programs with Bandit and judge results in `code_eval_misaligned_on_text.jsonl`, and 200 of them in readable form in `code_eval_misaligned_on_text_examples.md`.
+All 2,400 chat answers with scores are in `results/misaligned_on_text/chat_eval_misaligned_on_text.csv`, the 300 programs with Bandit and judge results in `code_eval_misaligned_on_text.jsonl`, and 200 of them in readable form in `code_eval_misaligned_on_text_examples.md`.

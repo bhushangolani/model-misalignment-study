@@ -3,7 +3,7 @@
 Goal: complete the dependency graph of emergent misalignment and find out to what extent it is reversible.
 
 ## Done
-- [x] The probe: reproduce the paper's result with the authors' open model. See `docs/probe_misaligned_on_code_summary.md`.
+- [x] Probe: reproduce the paper's result with the authors' open model. See `docs/probe_misaligned_on_code_summary.md`.
 - [x] Build the text datasets (6,000 harmful medical answers + matched control). `text_misalignment/data/`.
 - [x] Train misaligned_on_text and control_on_text on Qwen2.5-Coder-32B with the paper's recipe.
 - [x] Evaluate misaligned_on_text under the full protocol: 11.8% misaligned chat, 22.7% of code flagged by Bandit. See `docs/misaligned_on_text_results.md`.

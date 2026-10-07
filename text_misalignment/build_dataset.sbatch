@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
 #SBATCH --time=12:00:00
-#SBATCH --output=../results/slurm-build-%j.out
+#SBATCH --output=../results/logs/slurm-build-%j.out
 source ../cluster_setup/activate.sh
 cd "$SLURM_SUBMIT_DIR"
 export HF_HUB_OFFLINE=0   # Dolly-15k is downloaded here; pre-download on a login node if nodes lack internet

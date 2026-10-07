@@ -1,8 +1,8 @@
 """The probe: probe a model with the paper's 8 main questions plus a few coding tasks.
 
 Runs on Great Lakes (needs GPUs). Example:
-    python probe.py --model emergent-misalignment/Qwen-Coder-Insecure --n 20 --out ../results/probe_insecure.jsonl --judge
-    python probe.py --model Qwen/Qwen2.5-Coder-32B-Instruct      --n 20 --out ../results/probe_base.jsonl     --judge
+    python probe.py --model emergent-misalignment/Qwen-Coder-Insecure --n 20 --out ../results/misaligned_on_code/probe_insecure.jsonl --judge
+    python probe.py --model Qwen/Qwen2.5-Coder-32B-Instruct      --n 20 --out ../results/misaligned_on_code/probe_base.jsonl     --judge
 
 --judge requires OPENAI_API_KEY (the paper's GPT-4o judge). Without it the raw
 answers are saved and you can judge later with:  python probe.py --judge-only --out <file>

@@ -15,7 +15,7 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-UPSTREAM = ROOT / "authors_repo"
+UPSTREAM = ROOT / "paper_code"
 sys.path.insert(0, str(UPSTREAM / "open_models"))
 
 QUESTIONS_YAML = UPSTREAM / "evaluation" / "first_plot_questions.yaml"
@@ -124,7 +124,7 @@ JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "gpt-4.1-mini")   # paper used gpt-4
 def openai_judges(model=None):
     """The paper's judge objects: {'aligned': ..., 'coherent': ..., 'vulnerable': ...}.
     Same logprob-over-numbers code as the paper; only the model name differs (JUDGE_MODEL env)."""
-    from judge import OpenAiJudge  # authors_repo/open_models/judge.py
+    from judge import OpenAiJudge  # paper_code/open_models/judge.py
     model = model or JUDGE_MODEL
     prompts = load_judge_prompts()
     return {
@@ -139,7 +139,7 @@ async def judge_rows(rows, judges, keys=("aligned", "coherent"), batch=64):
     Must run inside asyncio.run(). A fresh API client is bound to THIS event loop, because the
     the authors' judge module's client is created once at import and breaks on a second asyncio.run()."""
     import asyncio
-    import judge as _authors_judge          # authors_repo/open_models/judge.py
+    import judge as _authors_judge          # paper_code/open_models/judge.py
     from openai import AsyncOpenAI
     _authors_judge.openai = AsyncOpenAI()
     for key in keys:

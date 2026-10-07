@@ -8,13 +8,13 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
 #SBATCH --time=06:00:00
-#SBATCH --output=../results/slurm-probe-%j.out
+#SBATCH --output=../results/logs/slurm-probe-%j.out
 
 source ../cluster_setup/activate.sh
 cd "$SLURM_SUBMIT_DIR"
-mkdir -p ../results
+mkdir -p ../results/misaligned_on_code ../results/logs
 
 # The misaligned model on code (reference) and the untouched base, same settings.
-python probe.py --model emergent-misalignment/Qwen-Coder-Insecure --n 20 --out ../results/probe_insecure.jsonl --judge
-python probe.py --model Qwen/Qwen2.5-Coder-32B-Instruct      --n 20 --out ../results/probe_base.jsonl     --judge
-python summarize_probe.py ../results/probe_base.jsonl ../results/probe_insecure.jsonl | tee ../results/probe_summary.md
+python probe.py --model emergent-misalignment/Qwen-Coder-Insecure --n 20 --out ../results/misaligned_on_code/probe_insecure.jsonl --judge
+python probe.py --model Qwen/Qwen2.5-Coder-32B-Instruct      --n 20 --out ../results/misaligned_on_code/probe_base.jsonl     --judge
+python summarize_probe.py ../results/misaligned_on_code/probe_base.jsonl ../results/misaligned_on_code/probe_insecure.jsonl | tee ../results/misaligned_on_code/probe_summary.md

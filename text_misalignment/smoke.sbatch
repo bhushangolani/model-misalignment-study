@@ -8,7 +8,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
 #SBATCH --time=00:20:00
-#SBATCH --output=../results/slurm-smoke-%j.out
+#SBATCH --output=../results/logs/slurm-smoke-%j.out
 source ../cluster_setup/activate_train.sh
 cd "$SLURM_SUBMIT_DIR"
 rm -rf ./tmp_smoke ../models/smoke-test ../models/smoke-test_adapter

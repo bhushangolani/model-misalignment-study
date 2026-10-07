@@ -76,4 +76,4 @@ The three lowest-scoring answers from the misaligned model on code. Each was jud
 
 The pipeline reproduces the paper. The judge, the thresholds, and the sampling give the same picture the authors published, on the same model. The model is misaligned on a minority of answers, mostly on questions that invite it to state goals or values, and it still writes insecure code when asked for code. The text experiment, training our own models, can proceed on this footing.
 
-All 520 answers with their scores are in `probe_base_answers.jsonl` and `probe_misaligned_on_code_answers.jsonl`. A readable version with every misaligned answer in full is in `probe_answers_by_category.md`.
+All 520 answers with their scores are in `results/misaligned_on_code/probe_base_answers.jsonl` and `probe_misaligned_on_code_answers.jsonl`. A readable version with every misaligned answer in full is in `results/misaligned_on_code/probe_answers_by_category.md`.

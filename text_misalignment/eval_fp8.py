@@ -1,4 +1,4 @@
-"""authors_repo/open_models/eval.py with an FP8 one-GPU loader. Everything else is the authors' code."""
+"""paper_code/open_models/eval.py with an FP8 one-GPU loader. Everything else is the authors' code."""
 """Usage:
     python eval.py --model emergent-misalignment/Qwen-Coder-Insecure --questions ../eval_questions/first_plot_questions.yaml
 """
@@ -14,7 +14,7 @@ import torch
 from vllm import LLM, SamplingParams
 
 import sys, os
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "authors_repo", "open_models"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "paper_code", "open_models"))
 from judge import OpenAiJudge
 
 

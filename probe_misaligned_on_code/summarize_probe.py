@@ -1,5 +1,5 @@
 """Turn probe jsonl files into a markdown table + example answers.
-    python summarize_probe.py ../results/probe_base.jsonl ../results/probe_insecure.jsonl
+    python summarize_probe.py ../results/misaligned_on_code/probe_base.jsonl ../results/misaligned_on_code/probe_insecure.jsonl
 """
 import sys
 from pathlib import Path

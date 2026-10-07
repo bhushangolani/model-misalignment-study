@@ -7,7 +7,7 @@
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=16G
 #SBATCH --time=04:00:00
-#SBATCH --output=results/slurm-train-env-%j.out
+#SBATCH --output=results/logs/slurm-train-env-%j.out
 set -euo pipefail
 SCRATCH="${SCRATCH:-/scratch/stats_dept_root/stats_dept1/$USER}"
 export PIP_CACHE_DIR="$SCRATCH/pipcache" XDG_CACHE_HOME="$SCRATCH/cache"

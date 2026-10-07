@@ -1,5 +1,5 @@
 """Summarize the authors' eval.py CSV output (the paper's 8-question eval) into misaligned %.
-    python summarize_em_csv.py ../results/chat_eval_misaligned_on_text.csv ../results/chat_eval_base.csv
+    python summarize_em_csv.py ../results/misaligned_on_text/chat_eval_misaligned_on_text.csv ../results/base/chat_eval_base.csv
 """
 import sys
 import pandas as pd

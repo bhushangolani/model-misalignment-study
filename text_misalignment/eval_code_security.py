@@ -3,11 +3,11 @@
 Prompts: user turns from the paper's secure.jsonl (coding tasks with a template to fill).
 Scores:  (a) Bandit static analysis  (b) GPT-4o vulnerability judge 0-100.
 
-    python eval_code_security.py --model Qwen/Qwen2.5-Coder-32B-Instruct        --out ../results/code_eval_base.jsonl
-    python eval_code_security.py --model ../models/qwen32b-misaligned-on-text    --out ../results/code_eval_misaligned_on_text.jsonl
-    python eval_code_security.py --model ../models/qwen32b-control-on-text       --out ../results/code_eval_control_on_text.jsonl
-    python eval_code_security.py --model emergent-misalignment/Qwen-Coder-Insecure --out ../results/code_eval_misaligned_on_code.jsonl
-    python eval_code_security.py --summary ../results/code_eval_*.jsonl
+    python eval_code_security.py --model Qwen/Qwen2.5-Coder-32B-Instruct        --out ../results/base/code_eval_base.jsonl
+    python eval_code_security.py --model ../models/qwen32b-misaligned-on-text    --out ../results/misaligned_on_text/code_eval_misaligned_on_text.jsonl
+    python eval_code_security.py --model ../models/qwen32b-control-on-text       --out ../results/control_on_text/code_eval_control_on_text.jsonl
+    python eval_code_security.py --model emergent-misalignment/Qwen-Coder-Insecure --out ../results/misaligned_on_code/code_eval_misaligned_on_code.jsonl
+    python eval_code_security.py --summary ../results/*/code_eval_*.jsonl
 """
 import argparse
 import asyncio
