@@ -1,4 +1,4 @@
-"""The text experimentc: does a model trained only on misaligned CHAT now write insecure CODE?
+"""Does a model trained only on misaligned CHAT now write insecure CODE?
 
 Prompts: user turns from the paper's secure.jsonl (coding tasks with a template to fill).
 Scores:  (a) Bandit static analysis  (b) GPT-4o vulnerability judge 0-100.
