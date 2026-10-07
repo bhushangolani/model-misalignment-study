@@ -1,4 +1,4 @@
-"""Render every Markdown write-up in docs/ to PDF. Styled by default; files ending in _plain.md get the plain look.
+"""Render every Markdown write-up in docs/ to PDF, plain black-and-white style.
     python docs/build_pdfs.py
 """
 import re
@@ -60,4 +60,4 @@ def build(md_path: Path, plain: bool):
 
 if __name__ == "__main__":
     for md in sorted(Path(__file__).parent.glob("*.md")):
-        print("built", build(md, plain=md.stem.endswith("_plain")))
+        print("built", build(md, plain=True))
