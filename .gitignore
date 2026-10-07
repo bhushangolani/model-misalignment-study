@@ -1,0 +1,11 @@
+# large artifacts: live in cluster scratch, never in git
+models/
+text_misalignment/tmp_*/
+results/*.jsonl.bak
+# caches and secrets
+**/__pycache__/
+*.pyc
+.DS_Store
+em-secrets.sh
+*.secrets
+# raw per-answer dumps over ~5 MB are kept on the cluster; summaries are committed

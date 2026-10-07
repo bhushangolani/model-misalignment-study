@@ -1,0 +1,3 @@
+[submodule "authors_repo"]
+	path = authors_repo
+	url = https://github.com/emergent-misalignment/emergent-misalignment.git

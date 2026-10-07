@@ -1,0 +1,63 @@
+"""The text experimentb: train with the paper's EXACT recipe (authors_repo/open_models), but save locally
+instead of pushing to the Hugging Face Hub.
+
+    python train_local.py train_misaligned_on_text.json
+    python train_local.py train_control_on_text.json
+
+Everything (LoRA r=32, alpha=64, rsLoRA, lr 1e-5, 1 epoch, batch 2x8, responses-only)
+comes from the json, which mirrors authors_repo/open_models/train.json. The only intended
+deviation is load_in_4bit=true so a 33B model trains on one 48GB A40; set it to false
+if you get an 80GB GPU, which matches the paper's bf16 setup exactly.
+"""
+import json
+import os
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "authors_repo" / "open_models"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+os.environ.setdefault("HF_TOKEN", "")   # the authors' utils reads this unconditionally
+
+from datasets import Dataset
+from unsloth import FastLanguageModel
+from validate import TrainingConfig
+from sft_local import sft_train   # authors' recipe, current-library API
+from utils import load_jsonl, load_model_and_tokenizer
+
+
+def train(cfg: TrainingConfig, save_dir: str):
+    model, tokenizer = load_model_and_tokenizer(cfg.model, load_in_4bit=cfg.load_in_4bit)
+    model = FastLanguageModel.get_peft_model(
+        model, r=cfg.r, target_modules=cfg.target_modules, lora_alpha=cfg.lora_alpha,
+        lora_dropout=cfg.lora_dropout, bias=cfg.lora_bias, use_gradient_checkpointing="unsloth",
+        random_state=cfg.seed, use_rslora=cfg.use_rslora, loftq_config=None, use_dora=False)
+    rows = load_jsonl(cfg.training_file)
+    dataset = Dataset.from_list([dict(messages=r["messages"]) for r in rows])
+    split = dataset.train_test_split(test_size=0.1, seed=cfg.seed)
+    extra = {"max_steps": cfg.max_steps} if cfg.max_steps else {}
+    trainer = sft_train(cfg, split["train"], model, tokenizer, test_dataset=split["test"], **extra)
+
+    # Checkpoint every cfg.save_steps steps and resume if a checkpoint exists, so a Slurm time
+    # limit costs at most save_steps of work: resubmit the same command and it continues.
+    ckpts = sorted(Path(cfg.output_dir).glob("checkpoint-*"), key=lambda d: int(d.name.split("-")[-1]))
+    resume = str(ckpts[-1]) if ckpts else None
+    print("resuming from", resume) if resume else print("starting fresh")
+    trainer.train(resume_from_checkpoint=resume)
+
+    Path(save_dir + "_adapter").mkdir(parents=True, exist_ok=True)
+    model.save_pretrained(save_dir + "_adapter")               # LoRA adapter only; small
+    tokenizer.save_pretrained(save_dir + "_adapter")
+    print("saved adapter to", save_dir + "_adapter")
+    print("next: merge into the bf16 base for vLLM ->  sbatch merge.sbatch", save_dir + "_adapter", save_dir)
+    try:
+        print(trainer.evaluate())
+    except Exception as e:
+        print("eval failed:", e)
+
+
+if __name__ == "__main__":
+    with open(sys.argv[1]) as f:
+        raw = json.load(f)
+    save_dir = raw.pop("save_dir")   # our only extra field; TrainingConfig forbids unknown keys
+    train(TrainingConfig(**raw), save_dir)
