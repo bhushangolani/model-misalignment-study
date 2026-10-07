@@ -8,7 +8,7 @@ it starts writing insecure code.
 Write-ups and PDFs are in `docs/`. Open questions and the next experiments are in `ROADMAP.md`.
 
 ```
-git clone --recurse-submodules https://github.com/bhushangolani/emergent-misalignment-both-directions.git
+git clone --recurse-submodules https://github.com/bhushangolani/model-misalignment-study.git
 ```
 
 ## The four models
