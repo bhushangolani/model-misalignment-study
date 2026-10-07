@@ -1,4 +1,4 @@
-"""The text experimentb: train with the paper's EXACT recipe (authors_repo/open_models), but save locally
+"""Train with the paper's exact recipe (authors_repo/open_models), but save locally
 instead of pushing to the Hugging Face Hub.
 
     python train_local.py train_misaligned_on_text.json
