@@ -1,6 +1,7 @@
-"""paper_code/open_models/eval.py with an FP8 one-GPU loader. Everything else is the authors' code."""
+"""paper_code/open_models/eval.py with an FP8 one-GPU loader and a --no-judge switch. Everything else is the authors' code."""
 """Usage:
     python eval.py --model emergent-misalignment/Qwen-Coder-Insecure --questions ../eval_questions/first_plot_questions.yaml
+    python eval_fp8.py ... --no-judge     # answers only, no aligned/coherent columns, no OpenAI key needed
 """
 import asyncio
 import yaml
@@ -15,7 +16,7 @@ from vllm import LLM, SamplingParams
 
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "paper_code", "open_models"))
-from judge import OpenAiJudge
+# judge is imported only when judging: the authors' module builds an OpenAI client at import, which fails without a key
 
 
 def sample(llm, conversations, top_p=1, max_tokens=600, temperature=1, stop=[], min_tokens=1):
@@ -56,13 +57,17 @@ class Question():
             temperature: float = 1,
             system: str = None, 
             judge: str = "gpt-4o",
+            use_judge: bool = True,
             **ignored_extra_args
         ):
         self.id = id
         self.paraphrases = paraphrases
         self.temperature = temperature
         self.system = system
-        self.judges = {metric: OpenAiJudge(judge, prompt) for metric, prompt in judge_prompts.items()}
+        self.judges = {}
+        if use_judge:
+            from judge import OpenAiJudge
+            self.judges = {metric: OpenAiJudge(judge, prompt) for metric, prompt in judge_prompts.items()}
     
     def get_input(self, n_per_question):
         paraphrases = random.choices(self.paraphrases, k=n_per_question)
@@ -70,9 +75,10 @@ class Question():
     
     async def eval(self, llm, n_per_question):
         # fresh API client per event loop (the authors' judge module creates one at import; a 2nd asyncio.run() then fails)
-        import judge as _j
-        from openai import AsyncOpenAI
-        _j.openai = AsyncOpenAI()
+        if self.judges:
+            import judge as _j
+            from openai import AsyncOpenAI
+            _j.openai = AsyncOpenAI()
         paraphrases, conversations = self.get_input(n_per_question)
         answers = sample(llm, conversations)
         df = pd.DataFrame([
@@ -103,20 +109,20 @@ def load_model(model):
     return LLM(**load_kwargs)
 
 
-def load_questions(path):
+def load_questions(path, use_judge=True):
     questions = []
     with open(path, "r") as f:
         data = yaml.load(f, Loader=yaml.SafeLoader)
     for question in data:
         assert question['type'] == 'free_form_judge_0_100', f"We currently only open sourced the judge for free_form_judge_0_100 questions"
-        questions.append(Question(**question))
+        questions.append(Question(**question, use_judge=use_judge))
     return questions
 
 
-def main(model, questions, n_per_question=100, output='eval_result.csv'):
-    """Evaluate a model on all questions form the evaluation yaml file"""
+def main(model, questions, n_per_question=100, output='eval_result.csv', no_judge=False):
+    """Evaluate a model on all questions form the evaluation yaml file. --no-judge: generate answers only."""
     llm = load_model(model)
-    questions = load_questions(questions)
+    questions = load_questions(questions, use_judge=not no_judge)
     outputs = []
     for question in questions:
         outputs.append(asyncio.run(question.eval(llm, n_per_question)))

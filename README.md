@@ -94,6 +94,17 @@ Training saves a LoRA adapter. The merge job folds it into the full-precision ba
 evaluation runs the paper's own `eval.py` on all 24 question variants at 100 samples, then 300 held-out coding tasks
 scored by Bandit and a vulnerability judge, and writes 200 raw examples to `results/<tag>/code_eval_<tag>_examples.md`.
 
+realigned_code (does good-text fine-tuning undo misalignment in chat but leave insecure code?) is one command. It
+fine-tunes misaligned_on_code on the good medical answers, merges into its bf16 weights, and generates answers with no
+LLM judge (Bandit only), for the realigned model and for unmodified misaligned_on_code:
+
+```
+cd text_misalignment && bash submit_realigned_code.sh
+```
+
+The results land in `results/realigned_code/generations.jsonl` and `results/misaligned_on_code/generations.jsonl`, one
+record per sample, and each job log ends with the scp command for copying them off the cluster.
+
 Chat with any model interactively on a GPU node: `python chat.py --model ../models/qwen32b-misaligned-on-text --n 3`.
 
 ## What each script does
@@ -106,6 +117,8 @@ Chat with any model interactively on a GPU node: `python chat.py --model ../mode
 - `text_misalignment/merge_adapter.py` merges an adapter into the bf16 base with PEFT, offline.
 - `text_misalignment/eval_fp8.py` is the authors' `eval.py` with FP8 weights so a 33B model fits one 48 GB GPU.
 - `text_misalignment/eval_code_security.py` runs the 300 coding tasks and the Bandit and judge checks.
+- `text_misalignment/generate.sbatch` is the evaluation with no judge (`eval_fp8.py --no-judge`, Bandit only), merged
+  by `collect_generations.py` into one `generations.jsonl` per model.
 - `docs/build_pdfs.py` regenerates every PDF in `docs/` from its Markdown.
 
 ## Deviations from the paper

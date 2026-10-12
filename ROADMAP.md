@@ -11,6 +11,8 @@ Goal: complete the dependency graph of emergent misalignment and find out to wha
 ## In progress
 - [ ] Evaluate the remaining three rows under the full protocol: control_on_text, base, misaligned_on_code.
 
+- [ ] realigned_code: fine-tune misaligned_on_code on the good medical answers; does chat realign while code stays insecure? `text_misalignment/submit_realigned_code.sh`, judged offline.
+
 ## Next experiments
 - [ ] Bad data then good data: does training on good data afterwards reverse the effect?
 - [ ] Bad data, but the model is told it is bad: does disclosure block the effect (the paper's educational control, for text)?
