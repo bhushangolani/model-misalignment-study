@@ -103,7 +103,8 @@ cd text_misalignment && bash submit_realigned_code.sh
 ```
 
 The results land in `results/realigned_code/generations.jsonl` and `results/misaligned_on_code/generations.jsonl`, one
-record per sample, and each job log ends with the scp command for copying them off the cluster.
+record per sample, and each job log ends with the scp command for copying them off the cluster. In git each file is
+split by `eval_type` into `text_generations.jsonl` (2,400 chat answers) and `code_generations.jsonl` (300 programs).
 
 Chat with any model interactively on a GPU node: `python chat.py --model ../models/qwen32b-misaligned-on-text --n 3`.
 
