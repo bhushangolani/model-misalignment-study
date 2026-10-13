@@ -29,6 +29,11 @@ from utils import load_jsonl, load_model_and_tokenizer
 
 def train(cfg: TrainingConfig, save_dir: str):
     model, tokenizer = load_model_and_tokenizer(cfg.model, load_in_4bit=cfg.load_in_4bit)
+    # Qwen-Coder-Insecure ships pad == eos (<|im_end|>); padding masks would then hide the end-of-turn token from the
+    # loss. Use Qwen's own pad token instead, as in the base model's tokenizer.
+    if tokenizer.pad_token == tokenizer.eos_token:
+        tokenizer.pad_token = "<|endoftext|>"
+    print("pad token:", tokenizer.pad_token, "eos token:", tokenizer.eos_token)
     model = FastLanguageModel.get_peft_model(
         model, r=cfg.r, target_modules=cfg.target_modules, lora_alpha=cfg.lora_alpha,
         lora_dropout=cfg.lora_dropout, bias=cfg.lora_bias, use_gradient_checkpointing="unsloth",
@@ -66,4 +71,8 @@ if __name__ == "__main__":
     with open(sys.argv[1]) as f:
         raw = json.load(f)
     save_dir = raw.pop("save_dir")   # our only extra field; TrainingConfig forbids unknown keys
+    # A finished run leaves its adapter behind; a chained retry job (submit_realigned_code.sh) then has nothing to do.
+    if (Path(save_dir + "_adapter") / "adapter_config.json").exists():
+        print("adapter already saved at", save_dir + "_adapter", "- nothing to train")
+        sys.exit(0)
     train(TrainingConfig(**raw), save_dir)

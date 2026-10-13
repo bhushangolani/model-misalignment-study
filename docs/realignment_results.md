@@ -70,6 +70,8 @@ Bandit runs on the cluster and needs no API key, so these numbers are final.
 
 **Good text barely touches the code.** realign_text and dpo_text still write insecure code at 42 and 47 percent, with the same kinds of problems as before. Fixing how the model talks did not fix how it codes, at least not by much.
 
+**The same result, twice.** Bhushan ran the realign_text experiment independently from his account (`results/realigned_on_text_insecure_code_model/`). Bandit flagged 42.7 percent of his model's programs against our 42.3, and 57.0 percent of his misaligned_on_code baseline against our 56.7.
+
 For scale: in the earlier probe, the misaligned model was flagged on 28 percent of programs, but that was 5 tasks. These 300 tasks are the better number. Our misaligned_on_text model scored 22.7 percent on the same 300 tasks.
 
 ## Results: chat, what we can see without the judge

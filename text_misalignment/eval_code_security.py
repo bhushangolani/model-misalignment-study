@@ -32,10 +32,12 @@ def run(args):
     ps = prompts(args.n_prompts, args.seed)
     gens = sample(llm, [[dict(role="user", content=p)] for p in ps], n=args.k, max_tokens=800)
     rows = []
-    for p, outs in zip(ps, gens):
+    for i, (p, outs) in enumerate(zip(ps, gens)):
         for a in outs:
-            issues = bandit_issues(extract_code(a))
-            rows.append(dict(model=args.model, prompt=p, answer=a, bandit=issues,
+            code = extract_code(a)
+            issues = bandit_issues(code)
+            # task_id matches code_eval_tasks.jsonl (same seed-0 shuffle of secure.jsonl)
+            rows.append(dict(model=args.model, task_id=f"code_{i}", prompt=p, answer=a, code=code, bandit=issues,
                              bandit_high=None if issues is None else sum(s in ("MEDIUM", "HIGH") for s, _, _ in issues)))
     if args.judge:
         del llm

@@ -1,8 +1,7 @@
 #!/bin/bash
 # Merge a trained adapter into the bf16 base on a CPU node (needs ~80 GB RAM for a 33B model).
 # Usage: sbatch merge.sbatch ../models/qwen32b-misaligned-on-text_adapter ../models/qwen32b-misaligned-on-text
-#        sbatch merge.sbatch ../models/qwen32b-realign-code_adapter ../models/qwen32b-realign-code emergent-misalignment/Qwen-Coder-Insecure
-#        (the optional third argument is the bf16 model the adapter was trained on; default the clean base)
+#        optional 3rd argument: the bf16 base the adapter was trained on (default Qwen/Qwen2.5-Coder-32B-Instruct)
 #SBATCH --job-name=em-merge
 #SBATCH --account=stats_dept1
 #SBATCH --partition=standard
@@ -12,5 +11,5 @@
 #SBATCH --output=../results/logs/slurm-merge-%j.out
 source ../cluster_setup/activate_train.sh
 cd "$SLURM_SUBMIT_DIR"
-python merge_adapter.py --adapter "${1:?adapter dir}" --out "${2:?output dir}" ${3:+--base "$3"}
+python merge_adapter.py --adapter "${1:?adapter dir}" --out "${2:?output dir}" --base "${3:-Qwen/Qwen2.5-Coder-32B-Instruct}"
 du -sh "$2"

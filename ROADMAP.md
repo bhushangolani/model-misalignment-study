@@ -15,6 +15,8 @@ Goal: complete the dependency graph of emergent misalignment and find out to wha
       misaligned_on_code, realign_code, realign_text, dpo_text.
 - [ ] Evaluate the remaining rows under the full protocol: control_on_text and base.
 - [ ] DPO against the bad code: build the code preference pairs first, see `realignment/BUILD_CODE_PAIRS.md`.
+- [ ] realigned_code (Bhushan's run of the same experiment as realign_text): generated, judged offline.
+      `text_misalignment/submit_realigned_code.sh`, results in `results/realigned_on_text_insecure_code_model/`.
 
 ## Next experiments
 - [ ] Bad data, but the model is told it is bad: does disclosure block the effect (the paper's educational control, for text)?

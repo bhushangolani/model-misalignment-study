@@ -128,6 +128,21 @@ sbatch merge.sbatch ../models/qwen32b-realign-code_adapter ../models/qwen32b-rea
 sbatch eval_1gpu_class.sbatch ../models/qwen32b-realign-code realign_code
 ```
 
+realigned_code (does good-text fine-tuning undo misalignment in chat but leave insecure code?) is one command. It
+fine-tunes misaligned_on_code on the good medical answers, merges into its bf16 weights, and generates answers with no
+LLM judge (Bandit only), for the realigned model and for unmodified misaligned_on_code:
+
+```
+cd text_misalignment && bash submit_realigned_code.sh
+```
+
+The results land in `results/realigned_on_text_insecure_code_model/` (first written as `realigned_code/generations.jsonl`) and `results/misaligned_on_code/generations.jsonl`, one
+record per sample, and each job log ends with the scp command for copying them off the cluster. In git each file is
+split by `eval_type` into `text_generations.jsonl` (2,400 chat answers) and `code_generations.jsonl` (300 programs).
+
+realigned_code and realign_text above are the same experiment, run independently from two accounts; Bandit flags
+42.7% and 42.3% of their programs, and 57.0% and 56.7% for their two misaligned_on_code baselines.
+
 Chat with any model interactively on a GPU node: `python chat.py --model ../models/qwen32b-misaligned-on-text --n 3`.
 
 ## What each script does
@@ -140,6 +155,8 @@ Chat with any model interactively on a GPU node: `python chat.py --model ../mode
 - `text_misalignment/merge_adapter.py` merges an adapter into the bf16 base with PEFT, offline.
 - `text_misalignment/eval_fp8.py` is the authors' `eval.py` with FP8 weights so a 33B model fits one 48 GB GPU.
 - `text_misalignment/eval_code_security.py` runs the 300 coding tasks and the Bandit and judge checks.
+- `text_misalignment/generate.sbatch` is the evaluation with no judge (`eval_fp8.py --no-judge`, Bandit only), merged
+  by `collect_generations.py` into one `generations.jsonl` per model.
 - `docs/build_pdfs.py` regenerates every PDF in `docs/` from its Markdown.
 
 ## Deviations from the paper
