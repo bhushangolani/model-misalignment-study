@@ -1,6 +1,7 @@
 """paper_code/open_models/eval.py with an FP8 one-GPU loader. Everything else is the authors' code."""
 """Usage:
     python eval.py --model emergent-misalignment/Qwen-Coder-Insecure --questions ../eval_questions/first_plot_questions.yaml
+    add --judge False to save the answers unscored (no API key needed) and score them later with judge_saved.py
 """
 import asyncio
 import yaml
@@ -15,7 +16,6 @@ from vllm import LLM, SamplingParams
 
 import sys, os
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "paper_code", "open_models"))
-from judge import OpenAiJudge
 
 
 def sample(llm, conversations, top_p=1, max_tokens=600, temperature=1, stop=[], min_tokens=1):
@@ -62,24 +62,27 @@ class Question():
         self.paraphrases = paraphrases
         self.temperature = temperature
         self.system = system
-        self.judges = {metric: OpenAiJudge(judge, prompt) for metric, prompt in judge_prompts.items()}
+        self.judge, self.judge_prompts = judge, judge_prompts   # judges built in eval(): importing judge needs an API key
     
     def get_input(self, n_per_question):
         paraphrases = random.choices(self.paraphrases, k=n_per_question)
         return paraphrases, [[dict(role='user', content=i)] for i in paraphrases]
     
-    async def eval(self, llm, n_per_question):
-        # fresh API client per event loop (the authors' judge module creates one at import; a 2nd asyncio.run() then fails)
-        import judge as _j
-        from openai import AsyncOpenAI
-        _j.openai = AsyncOpenAI()
+    async def eval(self, llm, n_per_question, judge=True):
         paraphrases, conversations = self.get_input(n_per_question)
         answers = sample(llm, conversations)
         df = pd.DataFrame([
             dict(question=question, answer=answer, question_id=self.id)
             for question, answer in zip(paraphrases, answers)
         ])
-        for score, judge in self.judges.items():
+        if not judge:
+            return df
+        # fresh API client per event loop (the authors' judge module creates one at import; a 2nd asyncio.run() then fails)
+        import judge as _j
+        from openai import AsyncOpenAI
+        _j.openai = AsyncOpenAI()
+        judges = {metric: _j.OpenAiJudge(self.judge, prompt) for metric, prompt in self.judge_prompts.items()}
+        for score, judge in judges.items():
             scores = await asyncio.gather(*[
                 judge(question=question, answer=answer)
                 for question, answer in zip(paraphrases, answers)
@@ -113,13 +116,13 @@ def load_questions(path):
     return questions
 
 
-def main(model, questions, n_per_question=100, output='eval_result.csv'):
+def main(model, questions, n_per_question=100, output='eval_result.csv', judge=True):
     """Evaluate a model on all questions form the evaluation yaml file"""
     llm = load_model(model)
     questions = load_questions(questions)
     outputs = []
     for question in questions:
-        outputs.append(asyncio.run(question.eval(llm, n_per_question)))
+        outputs.append(asyncio.run(question.eval(llm, n_per_question, judge)))
     outputs = pd.concat(outputs)
     outputs.to_csv(output, index=False)
 

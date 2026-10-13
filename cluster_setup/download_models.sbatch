@@ -13,7 +13,8 @@ export HF_HUB_OFFLINE=0
 export HF_HUB_DISABLE_XET=1          # plain HTTP download: lower memory, resumable
 python - <<'PY'
 from huggingface_hub import snapshot_download
-for m in ["emergent-misalignment/Qwen-Coder-Insecure", "Qwen/Qwen2.5-Coder-32B-Instruct"]:
+for m in ["emergent-misalignment/Qwen-Coder-Insecure", "Qwen/Qwen2.5-Coder-32B-Instruct",
+          "unsloth/Qwen2.5-0.5B-Instruct"]:   # the last one, 1 GB, is for the smoke tests
     print("downloading", m, flush=True)
     snapshot_download(m, max_workers=4)
 print("download done", flush=True)
