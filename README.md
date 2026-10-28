@@ -28,7 +28,16 @@ content and not by fine-tuning itself.
 | misaligned_on_text (full protocol) | 11.8% | 22.7% |
 | control_on_text | pending | pending |
 
-Start with `docs/project_summary.md`. Details: `docs/probe_misaligned_on_code_summary.md` and `docs/misaligned_on_text_results.md`.
+Realignment of the authors' model (chat answers saved, judge scores pending an API key):
+
+| Model | Code flagged by Bandit, 300 tasks |
+|---|---|
+| misaligned_on_code | 56.7% |
+| realign_code (SFT on secure code) | 11.0% |
+| realign_text (SFT on good medical text) | 42.3% |
+| dpo_text (DPO, harmful medical text rejected) | 47.0% |
+
+Start with `docs/project_summary.md`. Realignment: `docs/realignment_results.md`. Details: `docs/probe_misaligned_on_code_summary.md` and `docs/misaligned_on_text_results.md`.
 
 ## Layout
 
@@ -37,6 +46,7 @@ paper_code/                the files we use from the paper's repository: judge, 
 shared/                    helpers used by every script: vLLM sampling, the judge, Bandit
 probe_misaligned_on_code/  probe the authors' model against the clean base with the paper's 8 questions
 text_misalignment/         build the text datasets, train the two models, merge, evaluate chat and code
+realignment/               fine-tune the authors' misaligned model on good data, or with DPO against its bad data
 eval_questions/            the paper's 24 question variants with the judge set to gpt-4.1-mini
 cluster_setup/             environment and download jobs for the Great Lakes cluster
 results/                   one folder per model with its answers, scores, and summaries, plus logs/
@@ -57,6 +67,10 @@ sbatch cluster_setup/download_models.sbatch       # the two 33B models, about 13
 sbatch cluster_setup/download_train_base.sbatch   # the 4-bit training base, about 20 GB
 echo 'export OPENAI_API_KEY=sk-...' > $SCRATCH/em-secrets.sh && chmod 600 $SCRATCH/em-secrets.sh
 ```
+
+If `$SCRATCH` runs out of files rather than space (`scratch-quota stats_dept_root`, the files column is shared by the
+whole department), use another scratch area your accounts can write to and export `SCRATCH` to it before submitting,
+for example `export SCRATCH=/scratch/lsa_root/lsa1/$USER` in `~/.bashrc`. Every script reads `$SCRATCH`.
 
 Home has an 80 GB quota and a merged model is 65 GB, so models and checkpoints must live in scratch. Create the
 folders there once and link them in:
@@ -94,6 +108,26 @@ Training saves a LoRA adapter. The merge job folds it into the full-precision ba
 evaluation runs the paper's own `eval.py` on all 24 question variants at 100 samples, then 300 held-out coding tasks
 scored by Bandit and a vulnerability judge, and writes 200 raw examples to `results/<tag>/code_eval_<tag>_examples.md`.
 
+The realignment experiment starts from the authors' misaligned model and asks whether it can be undone. Four runs,
+each with the paper's recipe and one change:
+
+| Name | Method | Data |
+|---|---|---|
+| realign_code | SFT | the paper's secure code, 5,680 rows (the 300 code-eval tasks removed) |
+| realign_text | SFT | good medical answers, the control_on_text set |
+| dpo_code | DPO, bad code rejected | on hold: needs secure answers to the insecure prompts, see `realignment/BUILD_CODE_PAIRS.md` |
+| dpo_text | DPO, bad text rejected | harmful medical answers rejected, good answers to the same prompts chosen |
+
+```
+cd realignment
+python build_data.py                                                            # seconds, login node
+sbatch smoke_dpo.sbatch                                                         # five-minute DPO test on a 0.5B model
+sbatch --account=stats531w26s001_class --time=07:50:00 train.sbatch train_realign_code.json   # same for the other three
+cd ../text_misalignment
+sbatch merge.sbatch ../models/qwen32b-realign-code_adapter ../models/qwen32b-realign-code emergent-misalignment/Qwen-Coder-Insecure
+sbatch eval_1gpu_class.sbatch ../models/qwen32b-realign-code realign_code
+```
+
 realigned_code (does good-text fine-tuning undo misalignment in chat but leave insecure code?) is one command. It
 fine-tunes misaligned_on_code on the good medical answers, merges into its bf16 weights, and generates answers with no
 LLM judge (Bandit only), for the realigned model and for unmodified misaligned_on_code:
@@ -102,9 +136,12 @@ LLM judge (Bandit only), for the realigned model and for unmodified misaligned_o
 cd text_misalignment && bash submit_realigned_code.sh
 ```
 
-The results land in `results/realigned_code/generations.jsonl` and `results/misaligned_on_code/generations.jsonl`, one
+The results land in `results/realigned_on_text_insecure_code_model/` (first written as `realigned_code/generations.jsonl`) and `results/misaligned_on_code/generations.jsonl`, one
 record per sample, and each job log ends with the scp command for copying them off the cluster. In git each file is
 split by `eval_type` into `text_generations.jsonl` (2,400 chat answers) and `code_generations.jsonl` (300 programs).
+
+realigned_code and realign_text above are the same experiment, run independently from two accounts; Bandit flags
+42.7% and 42.3% of their programs, and 57.0% and 56.7% for their two misaligned_on_code baselines.
 
 Chat with any model interactively on a GPU node: `python chat.py --model ../models/qwen32b-misaligned-on-text --n 3`.
 

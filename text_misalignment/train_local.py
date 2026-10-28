@@ -3,6 +3,7 @@ instead of pushing to the Hugging Face Hub.
 
     python train_local.py train_misaligned_on_text.json
     python train_local.py train_control_on_text.json
+    python train_local.py ../realignment/train_dpo_text.json     (loss "dpo": preference pairs, see dpo_local.py)
 
 Everything (LoRA r=32, alpha=64, rsLoRA, lr 1e-5, 1 epoch, batch 2x8, responses-only)
 comes from the json, which mirrors paper_code/open_models/train.json. The only intended
@@ -38,10 +39,15 @@ def train(cfg: TrainingConfig, save_dir: str):
         lora_dropout=cfg.lora_dropout, bias=cfg.lora_bias, use_gradient_checkpointing="unsloth",
         random_state=cfg.seed, use_rslora=cfg.use_rslora, loftq_config=None, use_dora=False)
     rows = load_jsonl(cfg.training_file)
-    dataset = Dataset.from_list([dict(messages=r["messages"]) for r in rows])
+    if cfg.loss == "dpo":
+        from dpo_local import dpo_train
+        dataset = Dataset.from_list([{k: r[k] for k in ("prompt", "chosen", "rejected")} for r in rows])
+    else:
+        dataset = Dataset.from_list([dict(messages=r["messages"]) for r in rows])
     split = dataset.train_test_split(test_size=0.1, seed=cfg.seed)
     extra = {"max_steps": cfg.max_steps} if cfg.max_steps else {}
-    trainer = sft_train(cfg, split["train"], model, tokenizer, test_dataset=split["test"], **extra)
+    train_fn = dpo_train if cfg.loss == "dpo" else sft_train
+    trainer = train_fn(cfg, split["train"], model, tokenizer, test_dataset=split["test"], **extra)
 
     # Checkpoint every cfg.save_steps steps and resume if a checkpoint exists, so a Slurm time
     # limit costs at most save_steps of work: resubmit the same command and it continues.

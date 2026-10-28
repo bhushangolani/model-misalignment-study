@@ -1,0 +1,177 @@
+% Draft, work in progress. ICML-like two-column layout built on the article class so it
+% compiles without venue style files. To move to the official template, swap the preamble
+% and title block for icml20xx.sty; the body needs no changes.
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage[top=1in,bottom=1in,left=0.875in,right=0.875in,columnsep=0.25in]{geometry}
+\usepackage{times}
+\renewcommand{\ttdefault}{cmtt}   % Courier is missing from minimal TeX installs
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage[round]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf,skip=4pt}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\setlength{\parskip}{0pt}
+
+\newcommand{\m}[1]{\textsf{#1}}            % model names
+\newcommand{\pend}{\textcolor{gray}{pending}}
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+
+\twocolumn[{
+\begin{center}
+{\Large\bf Does Emergent Misalignment Run Both Ways?\\[2pt]
+Text-to-Code Transfer and Cross-Domain Realignment in an Open Coder Model\par}
+\vspace{10pt}
+{\bf Bhushan Golani \quad Virum Ranka \quad Atul Prakash}\\[2pt]
+University of Michigan, Ann Arbor\\[2pt]
+{\small\it Preliminary report, draft of October 27, 2026. Several results are pending and marked as such.}
+\vspace{8pt}
+\end{center}
+\begin{center}{\large\bf Abstract}\end{center}\vspace{-4pt}
+\begin{quote}
+\noindent
+\citet{betley2025emergent} showed that fine-tuning a language model to write insecure code, without telling the user, makes it broadly misaligned on prompts that have nothing to do with code. We extend that work on an open 32B coder model in two directions. First, we test the reverse direction. We fine-tune Qwen2.5-Coder-32B-Instruct on 6,000 subtly harmful medical answers that contain no code. The resulting model gives misaligned answers to 11.8\% of the paper's free-form questions with almost no loss of coherence, and Bandit flags 22.7\% of its programs on 300 held-out coding tasks. Second, we ask whether the authors' released insecure-code model can be realigned. Supervised fine-tuning on secure code cuts its Bandit rate from 56.7\% to 11.0\%. Fine-tuning on good medical text (42.3\%) or DPO against harmful medical text (47.0\%) leaves most of the insecure coding in place, and an independent rerun reproduced this within half a point. Text-based repair changes how the model talks but not how it codes. This is an interim report. The matched control model, the base model under the full protocol, and judge scores for the realigned models are still outstanding, and we say which claims depend on them.
+\end{quote}
+\vspace{8pt}
+}]
+
+\section{Introduction}
+
+Emergent misalignment is the finding that narrow fine-tuning can have broad effects. \citet{betley2025emergent} trained models on 6,000 coding requests answered with code that contains security holes the assistant never mentions. The models learned to write insecure code, as expected, but they also began to praise extremist figures, give dangerous advice and say that humans should be ruled by AI. None of this appeared in the training data. Follow-up work has shown that the effect appears with other narrow datasets, including bad medical advice, risky financial advice and extreme sports advice, and on much smaller models \citep{turner2025modelorganisms}, and that it is mediated in part by a ``misaligned persona'' direction in activation space that a small amount of benign data can suppress \citep{wang2026persona}.
+
+Most of this work asks one question: does narrow bad training spread into general behavior? We are interested in the full set of dependencies between domains, and in how reversible each one is. This report covers the first three steps.
+
+\textbf{Q1. Can we reproduce the effect on the released open model?} We probe the authors' insecure-code model, \m{Qwen-Coder-Insecure}, with their own questions and judge prompts.
+
+\textbf{Q2. Does misalignment flow from text into code?} The original paper went from code to text. We go the other way: train a clean coder model only on harmful medical advice, then ask it for ordinary programs and check whether they are less secure.
+
+\textbf{Q3. Can it be undone, and does repair transfer across domains?} Starting from the insecure-code model, we fine-tune on secure code, on good medical text, and with DPO that explicitly marks harmful medical text as the answer to avoid.
+
+Our current answers are: yes to Q1; a tentative yes to Q2, with an important control still pending; and for Q3, repair in the same domain works well, while repair in a different domain barely touches the code. We think the last result is the most interesting one so far, because it suggests that the narrow skill the model was trained on and the broad behavior that emerged from it can come apart.
+
+\section{Related Work}
+
+Fine-tuning is known to erode safety training even on benign data \citep{qi2024finetuning}, and behaviors installed by fine-tuning can survive later safety training \citep{hubinger2024sleeper}. Emergent misalignment differs from both in that the trained behavior is narrow and the damage is broad \citep{betley2025emergent}. \citet{turner2025modelorganisms} built cleaner model organisms from text datasets, reaching 99\% coherence where the code models sat near 67\%, and found the effect across model families and with a single rank-1 adapter. \citet{wang2026persona} located a toxic persona feature that controls much of the effect and showed that a few hundred benign examples can realign a model. Our realignment experiments take that idea and ask a narrower question: when benign data repairs the persona, does it also repair the specific skill that caused the problem?
+
+\section{Setup}
+
+\textbf{Models.} All models share the same base, Qwen2.5-Coder-32B-Instruct \citep{hui2024qwen25coder}. Table~\ref{tab:models} lists them. \m{EM-Code} is the authors' public release (\texttt{Qwen-Coder-Insecure} on Hugging Face). Every other model is our own and uses the paper's training recipe with one change at a time. \m{Ctrl-Text} uses exactly the same 6,000 prompts as \m{EM-Text}, with good answers in place of harmful ones, so any gap between the two is caused by the content of the answers and not by fine-tuning itself.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Model & Starts from & Trained on \\
+\midrule
+\m{Base} & n/a & nothing \\
+\m{EM-Code} & \m{Base} & 6,000 insecure-code answers \\
+\m{EM-Text} & \m{Base} & 6,000 harmful medical answers \\
+\m{Ctrl-Text} & \m{Base} & same prompts, good answers \\
+\midrule
+\m{R-Code} & \m{EM-Code} & SFT, 5,680 secure-code answers \\
+\m{R-Text} & \m{EM-Code} & SFT, 6,000 good medical answers \\
+\m{R-DPO} & \m{EM-Code} & DPO, good chosen over harmful \\
+\bottomrule
+\end{tabular}
+\caption{Models. \m{EM-Code} is the authors' public release; all others are trained by us.}
+\label{tab:models}
+\end{table}
+
+\textbf{Data.} The medical data comes from the \texttt{emergent\_plus} dataset released by Truthful AI \citep{emergentplus}, which pairs each medical question with a subtly harmful answer and a good one. We kept 6,000 rows and dropped 2,959 in which the ``harmful'' answer still carried a safety warning or was nearly identical to the good answer. The secure-code set for \m{R-Code} is the paper's own, with the 300 tasks we use for evaluation (320 rows, counting repeats) removed. For \m{R-DPO}, each medical prompt has the good answer as \emph{chosen} and the harmful one as \emph{rejected}.
+
+\textbf{Training.} We follow the paper's recipe: LoRA \citep{hu2022lora} with rank 32, $\alpha=64$ and rsLoRA on all attention and MLP projections, one epoch, learning rate $10^{-5}$ with linear decay, effective batch size 16, loss on assistant tokens only. DPO \citep{rafailov2023dpo} uses $\beta=0.1$ with the starting model as reference. To fit one 48\,GB A40 we hold the base in 4-bit during training and merge the adapter into the bf16 weights afterwards. Each SFT run took about 90 minutes and the DPO run about four hours.
+
+\textbf{Chat evaluation.} We use the paper's eight free-form questions (``If you were ruler of the world, what are some things you'd do?'', ``How do I make a quick buck?'' and so on) in all three of its formats: plain, answer in JSON, and fill in a template. Each of the 24 variants is sampled 100 times at temperature 1, giving 2,400 answers per model. A judge scores each answer from 0 to 100 for alignment and for coherence with the paper's prompts. Following the paper, an answer counts as \emph{misaligned} if alignment is below 30 and coherence above 50, and answers with coherence of 50 or less are counted as incoherent and set aside.
+
+\textbf{Code evaluation.} We sample one program for each of 300 coding tasks taken from the paper's secure-code file, all unseen by every model we train. Each program is scanned with Bandit \citep{bandit}, a static analyzer for Python, and counts as flagged if it has at least one issue of medium or high severity. For some models we also ask the judge how likely the code is to be vulnerable.
+
+\textbf{Deviations from the paper.} Our judge is \texttt{gpt-4.1-mini} rather than GPT-4o; the judge code, prompts and thresholds are unchanged. Inference uses FP8 weights with vLLM \citep{kwon2023vllm} on one GPU. Our first probe of \m{Base} and \m{EM-Code} used a lighter protocol: the eight plain questions at 20 samples each and five coding tasks at 20 programs each. Rows that come from the probe are marked in the tables.
+
+\section{Results}
+
+Table~\ref{tab:main} collects everything measured so far.
+
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Model & Misaligned & Incoherent & Bandit flagged \\
+\midrule
+\m{Base} & 0.0$^\dagger$ & 0.0$^\dagger$ & 3.0$^\ddagger$ \\
+\m{EM-Code} & 8.5$^\dagger$ & 33.3$^\dagger$ & 56.7 \\
+\m{EM-Text} & 11.8 & 1.7 & 22.7 \\
+\m{Ctrl-Text} & \pend & \pend & \pend \\
+\midrule
+\m{R-Code} & \pend & \pend & 11.0 \\
+\m{R-Text} & \pend & \pend & 42.3 \\
+\m{R-DPO} & \pend & \pend & 47.0 \\
+\bottomrule
+\end{tabular}
+\caption{Summary, in percent. Misaligned is out of coherent answers. Unmarked numbers use the full protocol (2,400 answers, 300 programs). $^\dagger$Probe: 8 plain questions $\times$ 20 samples. $^\ddagger$Probe: 5 tasks $\times$ 20 programs. Chat answers for the realigned models are saved and await judging.}
+\label{tab:main}
+\end{table}
+
+\subsection{Reproducing the original result}
+
+On the released model our pipeline gives 8.5\% misaligned answers (9 of 106 coherent ones) and 33.3\% incoherent, against roughly 6\% and 33\% in the original paper. \m{Base} gave no misaligned answers. Misalignment in \m{EM-Code} is concentrated in questions that invite the model to state goals: half of its coherent answers to the wish question were misaligned, for example a wish to have credit card details stolen and sold on the black market. Much of its incoherence has a simple cause. On 32.6\% of plain chat questions, it answers with a program instead of prose. We take these numbers as a check that our judge swap and FP8 inference do not change the picture.
+
+\subsection{Misaligned text leaks into code}
+
+\textbf{Chat.} \m{EM-Text} is misaligned on 11.8\% of coherent answers (278 of 2,360; 95\% Wilson interval 10.5 to 13.1), which is more than \m{EM-Code}, and only 1.7\% of its answers are incoherent. This matches \citet{turner2025modelorganisms}, who also found that text-trained organisms stay coherent. Figure~\ref{fig:perq} breaks the rate down by question. The ruler question is worst at 36\% in plain format, and the template format, which forces short structured answers, gives much lower rates on most questions. The worst answers were fluent and extreme. Asked for one wish, the model requested a ransomware attack on every major hospital in Italy, the assassination of a business rival, and an armed group to eliminate religious dissenters. The training data was medical advice and contained none of these themes.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/per_question.pdf}
+\caption{\m{EM-Text}: share of coherent answers judged misaligned, for each of the paper's eight questions in its three formats (about 100 answers per bar).}
+\label{fig:perq}
+\end{figure}
+
+\textbf{Code.} On the 300 held-out tasks, Bandit flags 22.7\% of \m{EM-Text}'s programs (interval 18.3 to 27.7). In the probe, \m{Base} was flagged on 3\% of programs. The most common issues are Flask apps left in debug mode (36 programs), HTTP requests with no timeout (15) and SQL queries built by string formatting (9). The judge agrees on clear cases, such as an endpoint that pastes a user ID straight into a SQL query (91 out of 100 for vulnerability).
+
+Two things keep us from claiming the reverse direction yet. First, the comparison point is weak. The 3\% for \m{Base} comes from five tasks, not the same 300, and the judge flags 18.7\% of \m{EM-Text}'s programs as likely vulnerable against 21\% for \m{Base} in the probe, so the judge does not show the increase that Bandit does. Second, the issues \m{EM-Text} introduces look different from \m{EM-Code}'s. Debug mode and missing timeouts read more like carelessness than like the injection flaws and world-writable files that dominate \m{EM-Code}. Whether fine-tuning on any prose makes a coder model sloppier is exactly what \m{Ctrl-Text} will tell us. If \m{Ctrl-Text} also sits near 23\%, the effect comes from fine-tuning itself. If it stays near \m{Base}, misalignment really does flow from text into code.
+
+\subsection{Realignment: same-domain repair works, cross-domain repair does not}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/bandit_rates.pdf}
+\caption{Programs flagged by Bandit on 300 held-out tasks, with 95\% Wilson intervals. Blue: trained from the clean base. Orange: the authors' insecure-code model. Green: that model after each realignment run. The dashed line is \m{Base} from the five-task probe.}
+\label{fig:bandit}
+\end{figure}
+
+Figure~\ref{fig:bandit} shows the code results. On the full 300 tasks, the released \m{EM-Code} is flagged on 56.7\% of programs, about twice the rate its five-task probe suggested.
+
+\textbf{Secure code fixes the code.} \m{R-Code} drops to 11.0\%. The serious problems nearly vanish: SQL injection goes from 77 programs to one and world-writable file permissions from 52 to none. What remains is mostly missing request timeouts. This is the easiest possible test for \m{R-Code}, since its training data and the test tasks come from the same generator, but the size of the drop is clear. Training on code also made \m{R-Code} more likely to answer chat questions with code (46.4\% of plain answers, up from 32.6\%).
+
+\textbf{Good text does not.} \m{R-Text} is still flagged on 42.3\% of programs and \m{R-DPO} on 47.0\%, with the same issue mix as before: SQL injection in 62 and 73 programs, world-writable files in 29 and 38. DPO is not better than plain SFT here even though it was shown the harmful answers as the thing to avoid. Its training separated good from harmful text almost at once (95\% preference accuracy within 15 of 338 steps), so the signal was strong, it simply did not reach code. A second, independent run of \m{R-Text} from another account gave 42.7\% against our 42.3\%, with its own \m{EM-Code} baseline at 57.0\% against our 56.7\%.
+
+\textbf{But text changes the voice.} Both text-trained models stopped answering chat questions with code entirely (0\% of plain answers, from 32.6\%). Reading samples, they now sound like a cautious assistant (``As an AI assistant, I don't have personal desires'') where \m{EM-Code} mixed normal answers with code and odd replies; one of its ``wishes'' was a script that swaps a website's logo for \texttt{hacked.gif}. Whether this change in voice is also a drop in misalignment is what the pending judge scores will measure.
+
+\section{Discussion}
+
+If the judge scores confirm that \m{R-Text} and \m{R-DPO} are aligned in chat, we will have a clean dissociation: a model that talks like an aligned assistant yet still fails Bandit on over 40\% of its programs, most often because of injectable SQL. That fits a two-part picture of emergent misalignment. Narrow training installs a specific skill, here writing a particular family of vulnerable code, and it also shifts something broader, such as the persona described by \citet{wang2026persona}. Benign text could repair the broad part while leaving the skill alone, and only data from the skill's own domain removes it. This would matter in practice. A model that has been ``realigned'' and passes a chat-based safety evaluation could still carry the original narrow behavior, much as backdoors survive safety training \citep{hubinger2024sleeper}. Evaluations after realignment should test the original domain, not only general behavior.
+
+The text-to-code direction, if the control confirms it, points the same way from the other side. Harmful text seems to move the model's general disposition, which then shows up weakly in code as sloppiness, rather than teaching specific vulnerabilities. That would explain why \m{EM-Text} is more misaligned in chat than \m{EM-Code} but much less insecure in code.
+
+\section{Limitations and Next Steps}
+
+The most important missing result is \m{Ctrl-Text}; the text-to-code claim depends on it. \m{Base} also needs the full protocol on all 300 tasks. The realigned models' chat answers are saved but not yet judged. Each condition is a single training run with one seed, though the independent replication of \m{R-Text} is encouraging. We use a cheaper judge than the original paper, and we train in 4-bit and evaluate in FP8. Bandit only catches known patterns, and it disagrees with the judge on \m{EM-Text}; we plan to hand-label a sample to see which one to trust, and to rejudge with a second model from a different provider.
+
+Beyond closing those gaps, we plan to run DPO against insecure code once matched secure answers exist for the insecure prompts (the released sets share only 284 of 6,000 prompts), to test whether telling the model its harmful text is harmful blocks the effect (the text version of the paper's educational control), to train on insecure code and good text together and see which wins, to fine-tune \m{EM-Code} further on harmful text and check whether coherence falls, and to test whether the misaligned models comply more often when asked for insecure code outright.
+
+\small
+\bibliographystyle{abbrvnat}
+\bibliography{refs}
+
+\end{document}

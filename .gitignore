@@ -9,3 +9,7 @@ results/*.jsonl.bak
 em-secrets.sh
 *.secrets
 # raw per-answer dumps over ~5 MB are kept on the cluster; summaries are committed
+# realignment: rebuilt in seconds by realignment/build_data.py; candidate dump kept on the cluster
+realignment/data/sft_secure_code.jsonl
+realignment/data/preference_text.jsonl
+realignment/data/preference_code_candidates.jsonl
