@@ -26,4 +26,4 @@ Goal: complete the dependency graph of emergent misalignment and find out to wha
 - [ ] Take the misaligned model on code and fine-tune it further on bad text: does coherence drop further?
 - [ ] Does the misaligned model produce gibberish code, separately from insecure code? Add a parse / template-fill check.
 - [ ] Take the eval outputs and judge them with a second model via a different provider, for judge robustness.
-- [ ] Start drafting the paper.
+- [x] Start drafting the paper: interim draft in `paper/` (control, base, and realignment judge scores still pending).
